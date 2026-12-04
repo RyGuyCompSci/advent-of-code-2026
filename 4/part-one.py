@@ -39,7 +39,6 @@ def get_score(line: str) -> int:
     # base case, all or all but one characters are '?'
     # If all characters are '?', then it can just be one
     # if it's 'r?????...?', it's still just one
-    # print(line)
     if len(line) <= 1:
         return 1
 
