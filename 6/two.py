@@ -65,7 +65,6 @@ def main():
     projected_one = (47, 30)
     projected_two = (29, 59)
     projected_three = (56, 35)
-    projected_target = (-1, -1)
     one = two = three = target = (-1, -1)
 
     for key in grid.keys():
@@ -78,7 +77,6 @@ def main():
         if grid.get(key) == "2026":
             target = key
 
-    offsets = []
     orientations = [
         lambda p: (-p[0], -p[1]),
         lambda p: (-p[0], p[1]),
@@ -97,10 +95,7 @@ def main():
     ]
 
     for orientation in orientations:
-        shifts = {
-            get_offset(projected, orientation(actual))
-            for actual, projected in lights
-        }
+        shifts = {get_offset(projected, orientation(actual)) for actual, projected in lights}
         if len(shifts) == 1:
             shift = shifts.pop()
             moved = orientation(target)
