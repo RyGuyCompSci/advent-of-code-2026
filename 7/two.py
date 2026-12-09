@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 def get_between_points(a: tuple[int, int], b: tuple[int, int]) -> tuple[int, int]:
     return ((a[0] + b[0]) // 2, (a[1] + b[1]) // 2)
 
@@ -12,86 +14,67 @@ def parse_relative_coordinates(coords: str) -> tuple[int, int]:
 
 def main():
     coordinates = {}
-    shovel = None
     lines = []
     # save lines
     with open("input.txt", "r") as f:
         for line in f:
             lines.append(line.strip())
 
+
     # pre-load known coordinates
+    starters = []
     for line in lines:
-        splits = line.split(" ")
-        if splits[2] == "at": # exact coordinates
-            point = splits[0]
+        words = line.split(" ")
+        starters.append(words[0])
+        if words[2] == "at": # exact coordinates
+            point = words[0]
             if coordinates.get(point) != None:
                 continue # already processed
-            loc = splits[-1]
+            loc = words[-1]
             x = int(loc.split(",")[0])
             y = int(loc.split(",")[1])
             coordinates.setdefault(point, (x, y))
+    starters = set(starters)
 
-    # keep iterating over the lines until we have
-    found_it = False
-    target = "X"
-    target_stack = [target] # use as a stack
-    while True:
-        # base case, we've found the goal
-        if coordinates.get(target) != None:
-            print(coordinates.get(target))
-            break
+    Point = tuple[int, int]
+    # name -> list of (kind, needs, offset)
+    rules: dict[str, list[tuple[str, list[str], Point | None]]] = defaultdict(list)
 
-        for line in lines:
-            if len(target_stack) == 0:
-                break
+    for line in lines:
+        words = line.split(" ")
+        name = words[0]
+        if words[3] == "from":
+            offset = parse_relative_coordinates(words[2])
+            ref = words[4]
+            rules[name].append(("from_left", [ref], offset))
+            rules[ref].append(("from_right", [name], offset))
+        elif words[2] == "between":
+            a, b = words[3], words[5]
+            rules[name].append(("mid", [a, b], None))
+            rules[a].append(("end", [name, b], None))
+            rules[b].append(("end", [name, a], None))
+    name_stack = ["X"]
+    stack = [("X", 0)]
+    while stack:
+        print(stack)
+        name, i = stack[-1]
+        if name in coordinates:
+            stack.pop()
+            continue
 
-            current_target = target_stack[-1]
-            if coordinates.get(current_target) != None:
-                target_stack.pop()
+        if i >= len(rules[name]):
+            stack.pop()
+            continue
 
-            splits = line.split(" ")
+        kind, needs, offset = rules[name][i]
+        unknown_names = [n for n in needs if n not in coordinates and n not in name_stack]
 
-            if splits[0] == current_target: # current target
-                if splits[3] == "from":
-                    a = splits[4]
-                    if coordinates.get(a) == None and a not in target_stack:
-                        target_stack.append(a)
-                if splits[2] == "between":
-                    a = splits[3]
-                    b = splits[5]
-                    if coordinates.get(a) == None and a not in target_stack:
-                        target_stack.append(a) # add between A
-                    if coordinates.get(b) == None and b not in target_stack:
-                        target_stack.append(b) # add between B
-            elif splits[-3] == current_target: # "between"
-                a = splits[0]
-                b = splits[-1]
-                if coordinates.get(a) == None and a not in target_stack:
-                    target_stack.append(a)
-                if coordinates.get(b) == None and b not in target_stack:
-                    target_stack.append(b) # add other "between" point
-            elif splits[-1] == target_stack[-1]: # "from"
-                if coordinates.get(splits[0]) == None and splits[0] not in target_stack:
-                    target_stack.append(splits[0])
+        if not unknown_names:
+            # compute value
+            stack.pop()
+        else:
+            name_stack.append(unknown_names[0])
+            stack.append((unknown_names[0], 0))
 
-            if splits[3] == "from": # relative
-                point = splits[0]
-                if coordinates.get(point) != None:
-                    continue # already processed
-                relative = splits[-1]
-                target_coordinates = coordinates.get(relative)
-                if target_coordinates != None:
-                    loc = parse_relative_coordinates(splits[2])
-                    coordinates.setdefault(point, get_relative_point(loc, target_coordinates))
-            if splits[2] == "between": # halfway between two points
-                point = splits[0]
-                if coordinates.get(point) != None:
-                    continue # already processed
-                a = coordinates.get(splits[3])
-                b = coordinates.get(splits[5])
-                if a != None and b != None:
-                    coordinates.setdefault(splits[0], get_between_points(a, b))
-        if found_it:
-            break
 
 main()
